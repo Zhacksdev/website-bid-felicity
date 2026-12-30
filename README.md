@@ -1,138 +1,46 @@
-# Felicity Vol. 4 — Art Auction
+# Felicity Vol. 4 art auction
 
-Website pelelangan karya seni untuk Felicity Vol. 4, Dies Natalis Telkom Art.
+Bidding site for the art auction at Felicity Vol. 4, the anniversary event of Telkom Art, on 26 November 2026. Visitors bid online while the committee opens artworks and runs the timer from an admin page.
 
-## Stack
+## Features
 
-- **Next.js 14** (App Router, Server Components)
-- **Supabase** — PostgreSQL + Realtime WebSocket
-- **Tailwind CSS** — custom crimson & gold design system
-- **Vercel** — deployment target
+**For bidders**
 
----
+- See every artwork with its highest bid, refreshed every 4 seconds
+- Bid with a name and an amount, at least Rp10,000 above the highest bid
+- See the top 10 bids for each artwork, and one countdown shared by everyone
 
-## Setup Supabase
+**For the committee, at `/admin`**
 
-### 1. Buat project di https://supabase.com
+- Add artworks with a photo and starting price, open or close bidding, and remove entries
+- Start, extend or stop the timer
 
-### 2. Jalankan schema SQL
+## Design decisions
 
-Buka **SQL Editor** di Supabase dashboard, copy-paste isi file `supabase/schema.sql`, dan jalankan.
+- **Two people cannot win with the same bid.** Bids go through a PostgreSQL function that locks the artwork row, checks the current price, then saves the bid and the new price together.
+- **Polling instead of WebSockets.** The first version used Supabase Realtime, but some updates did not show up. I replaced it with polling the day before the event. This also keeps the database keys out of the browser.
+- **The browser never talks to the database directly.** All reads and writes go through API routes, and the admin routes check a secret token.
 
-### 3. Aktifkan Realtime (jika SQL gagal)
+## Built with
 
-Buka **Database → Replication**, klik "supabase_realtime", lalu enable tabel:
-- `artworks`
-- `bids`
-- `auction_config`
+Next.js 14 (App Router), React 18, TypeScript, Supabase (PostgreSQL and file storage), Tailwind CSS, Vercel.
 
----
+## Run it locally
 
-## Setup Environment Variables
+1. Create a Supabase project and run [`supabase/schema.sql`](supabase/schema.sql) in the SQL Editor.
+2. Copy `.env.example` to `.env.local` and fill it in:
 
-Copy `.env.example` ke `.env.local`:
+   | Variable | Value |
+   |---|---|
+   | `NEXT_PUBLIC_SUPABASE_URL` | Project URL |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Anon key |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Service role key, used on the server only |
+   | `ADMIN_PASSWORD` | Password for `/admin` |
+   | `ADMIN_SECRET_TOKEN` | A long random string, for example from `openssl rand -hex 32` |
 
-```bash
-cp .env.example .env.local
-```
+3. Start the site at `http://localhost:3000`:
 
-Isi nilai:
-
-| Variable | Dari mana |
-|----------|-----------|
-| `NEXT_PUBLIC_SUPABASE_URL` | Settings → API → Project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Settings → API → anon public |
-| `SUPABASE_SERVICE_ROLE_KEY` | Settings → API → service_role secret |
-| `ADMIN_PASSWORD` | Bebas, password untuk masuk /admin |
-| `ADMIN_SECRET_TOKEN` | String random panjang, misal: `openssl rand -hex 32` |
-
----
-
-## Jalankan Lokal
-
-```bash
-npm install
-npm run dev
-```
-
-Buka http://localhost:3000
-
----
-
-## Deploy ke Vercel
-
-### 1. Push ke GitHub
-
-```bash
-git init
-git add .
-git commit -m "init: felicity art auction"
-git remote add origin https://github.com/username/felicity-bid.git
-git push -u origin main
-```
-
-### 2. Import di Vercel
-
-1. Buka https://vercel.com/new
-2. Import repo GitHub
-3. Tambahkan semua environment variables dari `.env.local`
-4. Deploy!
-
----
-
-## Halaman
-
-| URL | Deskripsi |
-|-----|-----------|
-| `/` | Halaman publik — lihat karya & bid |
-| `/admin` | Panel admin (dilindungi password) |
-
----
-
-## Fitur Admin (`/admin`)
-
-### Tab KARYA
-- Tambah karya baru (judul, deskripsi, URL gambar, harga awal)
-- Aktifkan/nonaktifkan karya (tutup bid untuk karya tertentu)
-- Hapus karya beserta semua bid-nya
-
-### Tab TIMER
-- Set durasi (menit) lalu klik MULAI
-- Tombol preset: 10m, 15m, 30m, 60m
-- Perpanjang timer: +5m, +10m, +15m, +30m
-- Stop timer kapan saja
-
----
-
-## Fitur Publik (`/`)
-
-- Melihat semua karya dengan bid tertinggi secara real-time
-- Countdown timer sinkron di semua device
-- Klik **BID NOW** → modal isi nama + jumlah bid
-- Klik **RANKING** → leaderboard top 10 bidder per karya
-- Minimum bid: harga tertinggi saat ini + Rp 10.000
-- Validasi atomic di database — tidak ada race condition
-
----
-
-## Arsitektur Realtime
-
-```
-Browser user ──WebSocket──► Supabase Realtime
-                              │
-                              ├── artworks (INSERT/UPDATE/DELETE)
-                              ├── bids (INSERT)
-                              └── auction_config (UPDATE)
-```
-
-Semua user mendapat update bid & timer secara real-time tanpa reload.
-Supabase Realtime menggunakan multiplexed WebSocket — scalable untuk ratusan user serentak.
-
----
-
-## Keamanan
-
-- Admin API routes diproteksi dengan `x-admin-token` header
-- Token diverifikasi server-side terhadap `ADMIN_SECRET_TOKEN` env var
-- Bid divalidasi atomic di PostgreSQL function (mencegah race condition & overbid)
-- Service role key hanya ada di server, tidak pernah dikirim ke client
+   ```bash
+   npm install
+   npm run dev
+   ```
